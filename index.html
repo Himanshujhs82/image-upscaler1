@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="hi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Free Image Upscaler — Client‑Side (AI)</title>
+    <meta name="description" content="Completely client‑side image upscaler for your blog. Uses TensorFlow.js + UpscalerJS (ESRGAN). No server, no uploads." />
+
+    <!-- Tailwind for quick, clean styling (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- TensorFlow.js (required by UpscalerJS) -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+
+    <!-- UpscalerJS core -->
+    <script src="https://cdn.jsdelivr.net/npm/upscaler@latest/dist/browser/umd/upscaler.min.js"></script>
+
+    <!-- Default (fast) model as a fallback / quick mode -->
+    <script src="https://cdn.jsdelivr.net/npm/@upscalerjs/default-model@latest/dist/umd/index.min.js"></script>
+
+    <style>
+      html, body { height: 100%; }
+      .drop-zone { border: 2px dashed rgba(0,0,0,.15); }
+      .glass { backdrop-filter: blur(8px); background: rgba(255,255,255,.6); }
+      .mono { font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+  <body class="min-h-screen bg-slate-50 text-slate-800">
+    <header class="w-full border-b bg-white/70 sticky top-0 z-10">
+      <div class="max-w-5xl mx-auto p-4 flex items-center justify-between">
+        <h1 class="text-xl sm:text-2xl font-bold">Free Image Upscaler (AI) — Client‑Side</h1>
+        <a class="text-sm underline" href="#how">कैसे लगाएं?</a>
+      </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto p-4 grid gap-6">
+      <!-- Controls -->
+      <section class="glass rounded-2xl shadow p-4 sm:p-6">
+        <div class="grid sm:grid-cols-2 gap-4 items-end">
+          <div class="grid gap-2">
+            <label class="text-sm font-medium">Upscale Scale</label>
+            <select id="scale" class="w-full rounded-xl border p-2">
+              <option value="2">2× (तेज़ + बढ़िया)</option>
+              <option value="3">3×</option>
+              <option value="4">4× (धीमा)</option>
+            </select>
+          </div>
+          <div class="grid gap-2">
+            <label class="text-sm font-medium">मोड</label>
+            <select id="mode" class="w-full rounded-xl border p-2">
+              <option value="esrgan">AI ESRGAN (बेहतर क्वालिटी)</option>
+              <option value="default">Fast Default (हल्का)</option>
+              <option value="canvas">Canvas (बेसिक, सबसे तेज़)</option>
+            </select>
+          </div>
+        </div>
+        <p class="text-xs text-slate-600 mt-3">सारा प्रोसेस आपके ब्राउज़र में होता है — कोई इमेज सर्वर पर अपलोड नहीं होती।</p>
+      </section>
+
+      <!-- Drop Zone / Uploader -->
+      <section class="rounded-2xl bg-white shadow p-4 sm:p-6 grid gap-3">
+        <div id="drop" class="drop-zone rounded-xl p-6 grid place-items-center text-center bg-white">
+          <div>
+            <div class="text-sm">Drag & Drop या</div>
+            <label class="inline-flex items-center gap-2 mt-2">
+              <input id="file" type="file" accept="image/*" class="hidden" />
+              <span class="px-4 py-2 rounded-xl bg-slate-900 text-white cursor-pointer">इमेज चुनें</span>
+            </label>
+            <div class="text-xs text-slate-500 mt-2">PNG, JPG, WebP…</div>
+          </div>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-4">
+          <figure class="grid gap-2">
+            <figcaption class="text-sm font-medium">Original</figcaption>
+            <img id="preview" class="w-full object-contain rounded-xl bg-slate-100 aspect-video" alt="original preview" />
+          </figure>
+          <figure class="grid gap-2">
+            <figcaption class="text-sm font-medium">Upscaled</figcaption>
+            <canvas id="outCanvas" class="w-full rounded-xl bg-slate-100 aspect-video"></canvas>
+          </figure>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="run" class="px-4 py-2 rounded-xl bg-indigo-600 text-white disabled:opacity-50">Upscale</button>
+          <button id="download" class="px-4 py-2 rounded-xl bg-slate-900 text-white disabled:opacity-50">Download</button>
+          <span id="meta" class="text-xs text-slate-600 mono"></span>
+        </div>
+
+        <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+          <div id="progress" class="bg-indigo-500 h-2 w-0 transition-all"></div>
+        </div>
+        <p id="msg" class="text-xs text-rose-600"></p>
+      </section>
+
+      <!-- How to embed -->
+      <section id="how" class="prose prose-slate max-w-none">
+        <h2>इसे अपने ब्लॉग/वेबसाइट में कैसे जोड़ें?</h2>
+        <ol>
+          <li>इस पूरे HTML को एक फाइल (जैसे <code>upscaler.html</code>) में सेव करें।</li>
+          <li>फाइल को अपनी साइट/ब्लॉग पर अपलोड करें और लिंक कर दें — बस!</li>
+          <li>यह टूल पूरी तरह client‑side है, इसलिए होस्टिंग का कोई extra खर्च नहीं।</li>
+        </ol>
+        <p class="text-sm">नोट: AI मोड (ESRGAN) पहली बार में 3–10 MB मॉडल डाउनलोड करता है, इसलिए मोबाइल पर स्लो हो सकता है।</p>
+      </section>
+    </main>
+
+    <footer class="max-w-5xl mx-auto p-6 text-center text-xs text-slate-500">
+      MIT License • Built with UpscalerJS + TensorFlow.js • कोई डेटा सर्वर पर अपलोड नहीं होता
+    </footer>
+
+    <!-- Optional: dynamically load ESRGAN model for chosen scale only -->
+    <script>
+      const el = (id) => document.getElementById(id);
+      const $file = el('file');
+      const $drop = el('drop');
+      const $preview = el('preview');
+      const $out = el('outCanvas');
+      const $run = el('run');
+      const $download = el('download');
+      const $progress = el('progress');
+      const $msg = el('msg');
+      const $meta = el('meta');
+      const $scale = el('scale');
+      const $mode = el('mode');
+
+      let originalImage = null; // HTMLImageElement
+      let upscaledBlob = null;
+
+      // Helpers
+      function setProgress(p) { $progress.style.width = Math.max(0, Math.min(100, p)) + '%'; }
+      function setMsg(text, isError = false) { $msg.textContent = text || ''; $msg.classList.toggle('text-rose-600', isError); }
+      function enableUI(enable) { $run.disabled = !enable; $download.disabled = !enable || !upscaledBlob; }
+
+      // Drag & Drop
+      ['dragenter','dragover'].forEach(evt => $drop.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); $drop.classList.add('bg-slate-50'); }));
+      ;['dragleave','drop'].forEach(evt => $drop.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); $drop.classList.remove('bg-slate-50'); }));
+      $drop.addEventListener('drop', (e) => { const f = e.dataTransfer.files?.[0]; if (f) loadFile(f); });
+      $drop.addEventListener('click', () => $file.click());
+      $file.addEventListener('change', (e) => { const f = e.target.files?.[0]; if (f) loadFile(f); });
+
+      function loadFile(file) {
+        if (!file.type.startsWith('image/')) { setMsg('कृपया कोई इमेज फ़ाइल चुनें', true); return; }
+        setMsg('');
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          originalImage = img;
+          $preview.src = img.src;
+          $meta.textContent = `Original: ${img.naturalWidth}×${img.naturalHeight}`;
+          // Reset outputs
+          upscaledBlob = null; $download.disabled = true; setProgress(0);
+          // Clear canvas
+          const ctx = $out.getContext('2d'); ctx.clearRect(0,0,$out.width,$out.height);
+        };
+        img.src = url;
+      }
+
+      async function ensureESRGAN(scale) {
+        // Load only the required ESRGAN Slim model UMD build
+        const globalName = {2:'ESRGANSlim2x',3:'ESRGANSlim3x',4:'ESRGANSlim4x'}[scale];
+        if (window[globalName]) return window[globalName];
+        const src = `https://cdn.jsdelivr.net/npm/@upscalerjs/esrgan-slim@latest/dist/umd/${scale}x.min.js`;
+        await new Promise((res, rej) => {
+          const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Model load failed'));
+          document.head.appendChild(s);
+        });
+        return window[globalName];
+      }
+
+      async function upscale() {
+        try {
+          if (!originalImage) { setMsg('पहले कोई इमेज चुनें', true); return; }
+          enableUI(false); setMsg('Processing…'); setProgress(2);
+
+          const scale = parseInt($scale.value, 10);
+          const mode = $mode.value; // 'esrgan' | 'default' | 'canvas'
+
+          let upscaled;
+
+          if (mode === 'canvas') {
+            // Fast non-AI upscale via Canvas (bicubic-ish)
+            const w = originalImage.naturalWidth * scale;
+            const h = originalImage.naturalHeight * scale;
+            $out.width = w; $out.height = h;
+            const ctx = $out.getContext('2d');
+            ctx.imageSmoothingEnabled = true; // smooth
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(originalImage, 0, 0, w, h);
+          } else {
+            // AI via UpscalerJS
+            setProgress(5);
+            let model;
+            if (mode === 'default') {
+              model = window.DefaultUpscalerJSModel; // fast/light model
+              // default model has its own internal scale; we will post-scale with canvas if needed
+            } else {
+              model = await ensureESRGAN(scale); // ESRGAN Slim 2x/3x/4x
+            }
+
+            const upscaler = new window.Upscaler({ model, // progress callback
+              progress: (p) => { setProgress(Math.round(5 + p * 90)); },
+            });
+
+            // For default model: run at its native scale, then canvas-scale if user asked for > native
+            const result = await upscaler.upscale(originalImage);
+            // result is a base64 src string
+            const tempImg = new Image();
+            await new Promise(r => { tempImg.onload = r; tempImg.src = result; });
+
+            // If desired scale is different from native output, rescale with canvas
+            const finalW = tempImg.naturalWidth * (mode === 'default' ? scale : 1);
+            const finalH = tempImg.naturalHeight * (mode === 'default' ? scale : 1);
+            $out.width = finalW; $out.height = finalH;
+            const ctx = $out.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(tempImg, 0, 0, finalW, finalH);
+          }
+
+          // Export blob for download
+          upscaledBlob = await new Promise((res) => $out.toBlob(res, 'image/png'));
+          $download.disabled = !upscaledBlob;
+          setMsg('Done');
+          const sc = parseInt($scale.value,10);
+          $meta.textContent = `${$meta.textContent} → Upscaled ~${sc}×: ${$out.width}×${$out.height}`;
+          setProgress(100);
+        } catch (err) {
+          console.error(err);
+          setMsg('कुछ गड़बड़ हो गई। (कंसोल देखें)', true);
+        } finally {
+          enableUI(true);
+          setTimeout(()=>setProgress(0), 1200);
+        }
+      }
+
+      $run.addEventListener('click', upscale);
+
+      $download.addEventListener('click', () => {
+        if (!upscaledBlob) return;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(upscaledBlob);
+        a.download = 'upscaled.png';
+        a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+      });
+    </script>
+  </body>
+</html>
